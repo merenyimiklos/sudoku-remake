@@ -8,6 +8,9 @@ const db = new DatabaseSync(process.env.DB_FILE || "liget.sqlite");
 db.exec(
   "CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS results(code TEXT,id TEXT,name TEXT,mode TEXT,level TEXT,day TEXT,time INTEGER,PRIMARY KEY(code,id))",
 );
+db.exec(
+  "CREATE INDEX IF NOT EXISTS top_scores ON results(mode,level,time); CREATE INDEX IF NOT EXISTS recent ON results(id); PRAGMA max_page_count=65536;",
+);
 const day = () => new Date().toISOString().slice(0, 10);
 const load = (code) =>
   JSON.parse(
@@ -18,6 +21,14 @@ const save = (code, r) =>
     .prepare("INSERT OR REPLACE INTO rooms VALUES(?,?)")
     .run(code, JSON.stringify(r));
 const server = http.createServer(async (req, res) => {
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  );
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  if (!["GET", "HEAD"].includes(req.method)) return res.writeHead(405).end();
   try {
     const path =
       req.url.split("?")[0] === "/" ? "/index.html" : req.url.split("?")[0];
@@ -42,11 +53,34 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404).end();
   }
 });
-const io = new Server(server, { maxHttpBufferSize: 2048 });
+server.maxConnections = 256;
+let connections = 0,
+  newGames = 0;
+setInterval(() => {
+  connections = 0;
+  newGames = 0;
+}, 60000).unref();
+const io = new Server(server, {
+  maxHttpBufferSize: 2048,
+  transports: ["websocket"],
+  connectTimeout: 10000,
+  allowRequest(req, cb) {
+    const origin = req.headers.origin;
+    const permitted =
+      !origin ||
+      origin === "https://localhost" ||
+      origin === "capacitor://localhost" ||
+      origin === "https://" + req.headers.host ||
+      origin === "http://" + req.headers.host;
+    cb(null, permitted && ++connections <= 240 && io.engine.clientsCount < 100);
+  },
+});
 io.on("connection", (s) => {
-  const id = s.handshake.auth.id;
+  const id = s.handshake.auth?.id;
   if (typeof id !== "string" || !/^g[0-9a-f]{32}$/.test(id))
     return s.disconnect();
+  let minute = Date.now(),
+    joins = 0;
   let code = "",
     count = 0,
     creates = 0;
@@ -61,9 +95,21 @@ io.on("connection", (s) => {
       if (t) t.emit("state", { ...view(r, t.handshake.auth.id), code });
     }
   };
-  s.on("action", (a) => {
+  function handle(a) {
     if (++count > 30 || !a || typeof a !== "object") return;
     const error = (m) => s.emit("notice", m);
+    if (Date.now() - minute >= 60000) {
+      minute = Date.now();
+      joins = creates = 0;
+    }
+    if (!["stats", "join", "new", "leave", "start", "move"].includes(a.type))
+      return;
+    if (
+      [a.mode, a.level, a.name, a.code].some(
+        (x) => x !== undefined && (typeof x !== "string" || x.length > 64),
+      )
+    )
+      return;
     if (a.type === "stats") {
       const best = db
         .prepare(
@@ -83,11 +129,13 @@ io.on("connection", (s) => {
       return;
     }
     if (a.type === "join" || a.type === "new") {
+      if (++joins > 40) return error("Túl sok próbálkozás. Várj egy percet.");
       let key = String(a.code || "").toUpperCase(),
         r;
       if (a.type === "new") {
         if (
-          ++creates > 100 ||
+          ++creates > 12 ||
+          ++newGames > 120 ||
           !Object.hasOwn(levels, a.level) ||
           !["solo", "race", "coop", "daily"].includes(a.mode)
         )
@@ -122,6 +170,8 @@ io.on("connection", (s) => {
         )
           return error("A szoba nem található vagy már lezárult.");
       }
+      if (code !== key && (io.sockets.adapter.rooms.get(key)?.size || 0) >= 16)
+        return error("A szoba megtelt.");
       if (code) s.leave(code);
       code = key;
       enter(
@@ -137,6 +187,7 @@ io.on("connection", (s) => {
     }
     if (!code) return;
     const r = load(code);
+    if (!r?.players[id]) return;
     if (
       a.type === "start" &&
       r.mode === "race" &&
@@ -167,6 +218,13 @@ io.on("connection", (s) => {
       }
     }
     broadcast(r);
+  }
+  s.on("action", (a) => {
+    try {
+      handle(a);
+    } catch {
+      s.emit("notice", "A művelet nem sikerült. Próbáld újra később.");
+    }
   });
 });
 server.listen(
