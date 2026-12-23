@@ -53,6 +53,20 @@ npx cap open ios
 
 A VITE_SERVER buildváltozóval adható meg a szerver alapértelmezett címe. Kiadáshoz HTTPS és WebSocket támogatás kell. Az Android helyi tesztverzió HTTP-t használhat a megbízható otthoni hálózaton. A PWA offline gyorsítótára HTTPS-en vagy localhoston működik.
 
+## Fiókok és eredmények
+
+A Google és a GitHub egymástól függetlenül engedélyezhető. A játék minden szolgáltatónál a szolgáltató által hitelesített azonosítót tárolja. A játékos neve továbbra is az eszközön beállított becenév. A közös toplistán megjelenhet, ezért ne használj érzékeny adatot.
+
+Az első belépés átemeli az aktuális vendégazonosítóhoz tartozó szerveres eredményeket. A Ranglista oldalon a legutóbbi 20 játék látható. Másik eszközön ugyanazzal a szolgáltatóval és ugyanazzal a fiókkal lépj be. Második szolgáltatót a már bejelentkezett fiókban csatolj. A külön létrehozott fiókok előzményeit a játék nem egyesíti automatikusan. Az offline játékok és a félbehagyott táblák eszközök közti átvitele nem része a szinkronizálásnak.
+
+### Szerver beállítása
+
+1. A Compose melletti .env fájlban a PUBLIC_ORIGIN a pontos publikus HTTPS-cím záró perjel nélkül, a porttal együtt. Az AUTH_FILE értéke /run/liget/oauth.json. A szerveren a private könyvtár a konténerben futó node felhasználó (UID 1000) számára olvasható legyen. Az első indítás előtt hozz létre benne egy üres JSON-objektumot tartalmazó oauth.json fájlt. A könyvtár jogosultsága 700, a fájlé 600 legyen. A beállítások módosítása után futtasd a docker compose up -d --build parancsot.
+2. A [Google Auth Platform](https://console.cloud.google.com/auth/clients) felületén hozz létre Web application típusú ügyfelet. Az engedélyezett átirányítási cím a PUBLIC_ORIGIN után /auth/google/callback. A tesztelési fázisban szükség esetén vedd fel a tesztelőket.
+3. A [GitHub OAuth Apps](https://github.com/settings/applications/new) oldalon a Homepage URL a PUBLIC_ORIGIN, az Authorization callback URL végére /auth/github/callback kerül. Nem kell hozzá repóhozzáférés.
+4. A szerver termináljában futtasd a python3 configure-login.py parancsot szolgáltatónként egyszer. A program rejtetten kéri a titkos értéket, majd újraindítja a játék konténerét. Titkos adatot ne adj meg parancssori argumentumként, a kliensben vagy a repóban.
+5. A mobilcsomag készítésekor a VITE_SERVER egyezzen a PUBLIC_ORIGIN értékével. Belépéshez a rendszer böngészője nyílik meg. Ha régi telepítésben helyi címet állítottál be, töröld a szervercímet a beállításokban, és mentsd el az alapértelmezés visszaállításához.
+
 ## Kiadás előtt
 
-Ez vendégmódú tesztverzió. A Google és GitHub belépés, eszközök közti profilátvitel, nyilvános szerverhez szükséges visszaélésvédelem, régi szobák automatikus takarítása, áruházi aláírás és fizikai készüléktesztek még hátravannak. A tesztportot ne továbbítsd közvetlenül az internetre.
+Valódi szolgáltatói regisztrációval és fizikai eszközökön is ellenőrizd a belépést. A régi szobák takarítása, az áruházi aláírás és a további terheléspróbák még hátravannak. A tesztportot ne továbbítsd közvetlenül az internetre.

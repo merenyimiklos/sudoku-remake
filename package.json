@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test.js",
+    "test": "node --test test.js accounts.test.js",
     "dev": "node server.js",
     "build": "vite build && node offline.mjs",
     "e2e": "node check.mjs",
@@ -22,13 +22,17 @@
   "homepage": "https://github.com/merenyimiklos/sudoku-remake#readme",
   "type": "module",
   "dependencies": {
+    "@aparajita/capacitor-secure-storage": "^7.1.6",
     "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/browser": "^7.0.5",
     "@capacitor/core": "^7.6.11",
     "@capacitor/ios": "^7.6.11",
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "lucide": "^1.96.0",
+    "oauth4webapi": "^3.8.9",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
     "sudoku-gen": "^1.0.3"

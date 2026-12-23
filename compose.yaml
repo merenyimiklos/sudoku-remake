@@ -4,7 +4,11 @@ services:
     restart: unless-stopped
     ports:
       - "${LIGET_BIND:-127.0.0.1}:4173:4173"
+    environment:
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-}"
+      AUTH_FILE: "${AUTH_FILE:-}"
     volumes:
       - liget-data:/data
+      - ./private:/run/liget:ro
 volumes:
   liget-data:

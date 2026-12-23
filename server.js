@@ -1,3 +1,4 @@
+import { accounts, cookie } from "./auth.js";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
@@ -11,6 +12,11 @@ db.exec(
 db.exec(
   "CREATE INDEX IF NOT EXISTS top_scores ON results(mode,level,time); CREATE INDEX IF NOT EXISTS recent ON results(id); PRAGMA max_page_count=65536;",
 );
+const publicOrigin = process.env.PUBLIC_ORIGIN || "";
+const config = process.env.AUTH_FILE
+  ? JSON.parse(await readFile(process.env.AUTH_FILE, "utf8"))
+  : {};
+const auth = accounts(db, publicOrigin, config);
 const day = () => new Date().toISOString().slice(0, 10);
 const load = (code) =>
   JSON.parse(
@@ -28,6 +34,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  if (req.url.startsWith("/auth/")) return auth.route(req, res);
   if (!["GET", "HEAD"].includes(req.method)) return res.writeHead(405).end();
   try {
     const path =
@@ -76,9 +83,53 @@ const io = new Server(server, {
   },
 });
 io.on("connection", (s) => {
-  const id = s.handshake.auth?.id;
-  if (typeof id !== "string" || !/^g[0-9a-f]{32}$/.test(id))
+  const guest = s.handshake.auth?.id;
+  if (typeof guest !== "string" || !/^g[0-9a-f]{32}$/.test(guest))
     return s.disconnect();
+  const secure =
+    !!publicOrigin && s.request.headers.host === new URL(publicOrigin).host;
+  const native = ["https://localhost", "capacitor://localhost"].includes(
+    s.request.headers.origin,
+  );
+  const key = secure
+    ? native
+      ? s.handshake.auth?.session
+      : cookie(s.request, "__Host-liget")
+    : null;
+  const player = auth.session(key);
+  const id = (s.data.player = player || guest);
+  if (player) {
+    try {
+      auth.claim(guest, player);
+    } catch {
+      return s.disconnect();
+    }
+  }
+  s.emit("profile", {
+    enabled: secure ? auth.enabled : [],
+    linked: player ? auth.linked(player) : [],
+  });
+  let attempts = 0;
+  s.on("account", (a, reply) => {
+    if (typeof reply !== "function") return;
+    try {
+      if (!secure || ++attempts > 12 || auth.session(key) !== player)
+        throw Error();
+      if (a.type === "logout") {
+        auth.revoke(key);
+        return reply({ ok: true });
+      }
+      if (a.type === "begin")
+        return reply({
+          url: auth.begin(a.provider, a.challenge, native, player),
+        });
+      if (a.type === "finish")
+        return reply({
+          receipt: auth.finish(a.grant, a.proof, player, native),
+        });
+    } catch {}
+    reply({ error: true });
+  });
   let minute = Date.now(),
     joins = 0;
   let code = "",
@@ -92,11 +143,12 @@ io.on("connection", (s) => {
     save(code, r);
     for (const sid of io.sockets.adapter.rooms.get(code) || []) {
       const t = io.sockets.sockets.get(sid);
-      if (t) t.emit("state", { ...view(r, t.handshake.auth.id), code });
+      if (t) t.emit("state", { ...view(r, t.data.player), code });
     }
   };
   function handle(a) {
     if (++count > 30 || !a || typeof a !== "object") return;
+    if (player && auth.session(key) !== player) return s.disconnect();
     const error = (m) => s.emit("notice", m);
     if (Date.now() - minute >= 60000) {
       minute = Date.now();

@@ -560,3 +560,27 @@ em.lime {
     font-size: 20px;
   }
 }
+
+#account {
+  margin: 24px 0;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+#account h2 {
+  font-size: 20px;
+}
+.provider {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--pen);
+}
+.provider:disabled {
+  color: var(--muted);
+  font-size: 14px;
+  cursor: default;
+}

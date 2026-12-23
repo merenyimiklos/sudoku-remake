@@ -1,3 +1,4 @@
+import { setupAccount } from "./account-client.js";
 import { io } from "socket.io-client";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -55,10 +56,11 @@ const native = Capacitor.isNativePlatform();
 const url =
   ls.server || import.meta.env.VITE_SERVER || (native ? "" : location.origin);
 let socket = io(url || location.origin, {
-  autoConnect: !!url,
+  autoConnect: false,
   transports: ["websocket"],
   auth: { id },
 });
+const account = setupAccount(socket, native, url, notice);
 let page = "home",
   level = ls.level || "medium",
   mode = "solo",
@@ -160,6 +162,8 @@ ${row("solo", Grid2x2, "Egyedül", "Játssz a saját tempódban")}
 ${row("coop", Users, "Közösen", "Egy tábla, közös megoldás", "lime")}
 ${row("race", Flag, "Verseny", "Azonos feladvány, külön táblák", "peach")}
 <div class="foot">${btn("join", icon(Plus) + "Szobakód")}${btn("stats", icon(Trophy) + "Ranglista")}</div>`;
+    root.insertAdjacentHTML("beforeend", '<section id="account"></section>');
+    account.refresh();
     status();
     return;
   }
@@ -301,6 +305,7 @@ function saveNotes() {
   paint();
 }
 function act(a) {
+  if (a === "logout" || a.startsWith("login-")) return account.act(a);
   if (a === "home") {
     if (!local && page === "game" && socket.connected) send("leave");
     local = g = null;
@@ -405,5 +410,6 @@ window.onkeydown = (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === "z") act("undo");
 };
 render();
+account.start();
 if (!native && "serviceWorker" in navigator && location.port !== "5173")
   navigator.serviceWorker.register("/sw.js").catch(() => {});

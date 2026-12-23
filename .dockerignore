@@ -8,3 +8,5 @@
 !public/
 !public/**
 !package*.json
+!auth.js
+!account-client.js
