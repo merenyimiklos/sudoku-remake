@@ -1,0 +1,10 @@
+*
+!index.html
+!main.js
+!engine.js
+!style.css
+!offline.mjs
+!server.js
+!public/
+!public/**
+!package*.json

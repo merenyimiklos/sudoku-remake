@@ -1,0 +1,10 @@
+services:
+  liget:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${LIGET_BIND:-127.0.0.1}:4173:4173"
+    volumes:
+      - liget-data:/data
+volumes:
+  liget-data:

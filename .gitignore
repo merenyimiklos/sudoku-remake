@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.sqlite*
+.env*
+*.apk
+*.log
+shots/
+
+dist-debug/

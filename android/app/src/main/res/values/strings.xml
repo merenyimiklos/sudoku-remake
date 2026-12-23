@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sudoku Liget</string>
+    <string name="title_activity_main">Sudoku Liget</string>
+    <string name="package_name">hu.merenyimiklos.sudokuliget</string>
+    <string name="custom_url_scheme">hu.merenyimiklos.sudokuliget</string>
+</resources>
