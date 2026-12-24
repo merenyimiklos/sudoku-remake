@@ -128,3 +128,22 @@ test("disabled provider cannot start", () =>
       null,
     ),
   ));
+
+test("GitHub issuer from authorization server metadata is accepted, other issuers rejected", async () => {
+  const { validateProviderResponse } = await import("./auth.js");
+  const params = new URLSearchParams({
+    code: "sample",
+    state: "test-state",
+    iss: "https://github.com/login/oauth",
+  });
+  const check = () =>
+    validateProviderResponse(
+      "github",
+      { client_id: "fixture" },
+      params,
+      "test-state",
+    );
+  assert.equal(check().get("code"), "sample");
+  params.set("iss", "https://unrelated.example");
+  assert.throws(check);
+});

@@ -11,16 +11,19 @@ const providers = {
     token_endpoint: "https://oauth2.googleapis.com/token",
   },
   github: {
-    issuer: "https://github.com",
+    issuer: "https://github.com/login/oauth",
     authorization_endpoint: "https://github.com/login/oauth/authorize",
     token_endpoint: "https://github.com/login/oauth/access_token",
   },
 };
+export function validateProviderResponse(provider, client, params, state) {
+  return oauth.validateAuthResponse(providers[provider], client, params, state);
+}
 async function identify(flow, params, config) {
   const { provider, state, verifier, redirect, nonce } = flow;
   const as = providers[provider],
     client = { client_id: config.id };
-  const cb = oauth.validateAuthResponse(as, client, params, state);
+  const cb = validateProviderResponse(provider, client, params, state);
   const response = await oauth.authorizationCodeGrantRequest(
     as,
     client,
@@ -166,6 +169,7 @@ export function accounts(db, origin, config, resolve = identify) {
   }
   async function route(req, res) {
     res.setHeader("Cache-Control", "no-store");
+    let step = "start";
     const redirect = (url) => res.writeHead(303, { Location: url }).end();
     try {
       if (!origin || req.headers.host !== new URL(origin).host) throw Error();
@@ -218,14 +222,17 @@ export function accounts(db, origin, config, resolve = identify) {
         });
         return redirect(target.href);
       }
+      step = "state";
       const state = url.searchParams.get("state");
       const flow = take(state, "oauth");
+      step = "cookie";
       if (
         !flow.browser ||
         cookie(req, "__Host-liget-flow") !== flow.browser ||
         origin + url.pathname !== flow.redirect
       )
         throw Error();
+      step = "provider";
       const subject = await resolve(
         { ...flow, state },
         url.searchParams,
@@ -249,7 +256,8 @@ export function accounts(db, origin, config, resolve = identify) {
           "#liget=" +
           grant,
       );
-    } catch {
+    } catch (e) {
+      console.warn("liget-auth", step);
       return redirect("/#login-failed");
     }
   }

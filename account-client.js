@@ -24,7 +24,7 @@ export function setupAccount(socket, native, url, notice) {
     if (!el) return;
     const { linked, enabled } = profile;
     const buttons = Object.keys(names)
-      .filter((p) => !linked.includes(p))
+      .filter((p) => !linked.includes(p) && (!native || enabled.includes(p)))
       .map(
         (p) =>
           '<button class="provider" data-a="login-' +

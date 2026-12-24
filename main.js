@@ -54,7 +54,9 @@ const id = (ls.guest ??=
   ).join(""));
 const native = Capacitor.isNativePlatform();
 const url =
-  ls.server || import.meta.env.VITE_SERVER || (native ? "" : location.origin);
+  native && import.meta.env.VITE_SERVER
+    ? import.meta.env.VITE_SERVER
+    : ls.server || (native ? "" : location.origin);
 let socket = io(url || location.origin, {
   autoConnect: false,
   transports: ["websocket"],
@@ -171,7 +173,7 @@ ${row("race", Flag, "Verseny", "Azonos feladvány, külön táblák", "peach")}
     const joining = page === "join";
     root.innerHTML =
       head(joining ? "Csatlakozás" : "Beállítások") +
-      `<label>Játékosnév<input id="name" maxlength="16" value="${safe(nick())}"></label>${joining ? '<label>Szobakód<input id="code" maxlength="8" placeholder="8 karakter" autocapitalize="characters"></label>' : `<label>Játékszerver<input id="url" type="url" value="${safe(url)}"></label>`}${btn(joining ? "enter" : "save", joining ? "Belépés" : "Mentés", "primary")}`;
+      `<label>Játékosnév<input id="name" maxlength="16" value="${safe(nick())}"></label>${joining ? '<label>Szobakód<input id="code" maxlength="8" placeholder="8 karakter" autocapitalize="characters"></label>' : native && import.meta.env.VITE_SERVER ? "" : `<label>Játékszerver<input id="url" type="url" value="${safe(url)}"></label>`}${btn(joining ? "enter" : "save", joining ? "Belépés" : "Mentés", "primary")}`;
     return;
   }
   if (page === "stats") {
@@ -334,6 +336,7 @@ function act(a) {
     ls.nick = $("#name").value.trim();
     if (a === "enter")
       return send("join", { code: $("#code").value.trim(), name: nick() });
+    if (!$("#url")) return act("home");
     let u = $("#url").value.trim();
     if (u) {
       try {

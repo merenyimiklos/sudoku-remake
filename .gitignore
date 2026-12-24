@@ -8,3 +8,8 @@ shots/
 
 dist-debug/
 private/
+
+*.aab
+*.p12
+*.keystore
+*.jks
